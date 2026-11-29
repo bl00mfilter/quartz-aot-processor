@@ -17,14 +17,14 @@ public class QuartzTriggerToolbox {
 
     public QuartzTriggerToolbox(List<QuartzTriggerBuilder<? extends Trigger>> configurators) {
         this.registry = configurators.stream()
-                .collect(Collectors.toMap(c -> c.getSupportedType().toUpperCase(Locale.ROOT), c -> c));
+                .collect(Collectors.toMap(QuartzTriggerBuilder::getSupportedType, c -> c));
     }
 
     @SuppressWarnings("unchecked")
     public Trigger build(QuartzTasksProperties.TaskConfig config, JobDetail jobDetail) {
 
         QuartzTriggerBuilder<Trigger> configurator =
-                (QuartzTriggerBuilder<Trigger>) registry.get(config.getTriggerType() == null ? null : config.getTriggerType().toUpperCase(Locale.ROOT));
+                (QuartzTriggerBuilder<Trigger>) findBuilder(config.getTriggerType());
 
         if (configurator == null) {
             throw new IllegalArgumentException("No trigger configurator found in toolbox registry for type: "
@@ -76,5 +76,22 @@ public class QuartzTriggerToolbox {
         configurator.configure(baseBuilder, properties);
 
         return baseBuilder.build();
+    }
+
+    private QuartzTriggerBuilder<? extends Trigger> findBuilder(String type) {
+        var exact = registry.get(type);
+        if (exact != null || type == null) {
+            return exact;
+        }
+        QuartzTriggerBuilder<? extends Trigger> match = null;
+        for (var entry : registry.entrySet()) {
+            if (type.equalsIgnoreCase(entry.getKey())) {
+                if (match != null) {
+                    throw new IllegalArgumentException("Ambiguous trigger type, use the exact registered name: " + type);
+                }
+                match = entry.getValue();
+            }
+        }
+        return match;
     }
 }

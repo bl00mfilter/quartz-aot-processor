@@ -14,6 +14,13 @@
         <module>quartz-aot-platform-spring-boot-starter</module>
     </modules>
 
+    <profiles>
+        <profile>
+            <id>e2e</id>
+            <modules><module>e2e</module></modules>
+        </profile>
+    </profiles>
+
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
