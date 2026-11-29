@@ -39,7 +39,7 @@ public class QuartzTaskDocumentationProcessor extends AbstractProcessor {
                     .collect(roundEnv);
         }
 
-        if (roundEnv.processingOver() && !artifactsWritten) {
+        if (roundEnv.processingOver() && !roundEnv.errorRaised() && !artifactsWritten) {
             new YamlConfigWriter(processingEnv, diagnostics).write(tasks);
             new ReflectConfigWriter(processingEnv, diagnostics).write(tasks);
             artifactsWritten = true;

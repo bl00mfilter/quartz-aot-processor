@@ -38,20 +38,20 @@ public class CronTriggerBuilder implements QuartzTriggerBuilder<CronTrigger> {
 
         String tzStr = properties.get(CronTriggerProperties.TIME_ZONE.name());
         if (tzStr != null && !tzStr.isBlank()) {
-            scheduleBuilder.inTimeZone(TimeZone.getTimeZone(tzStr));
+            scheduleBuilder.inTimeZone(TimeZone.getTimeZone(java.time.ZoneId.of(tzStr, java.time.ZoneId.SHORT_IDS)));
         }
 
         String misfireStr = properties.get(CronTriggerProperties.MISFIRE_STRATEGY.name());
         if (misfireStr != null && !misfireStr.isBlank()) {
-            CronTriggerProperties.MisfireStrategy strategy = CronTriggerProperties.MisfireStrategy.valueOf(misfireStr.toUpperCase());
+            CronTriggerProperties.MisfireStrategy strategy = CronTriggerProperties.MisfireStrategy.valueOf(misfireStr.toUpperCase(java.util.Locale.ROOT));
             switch (strategy) {
                 case DO_NOTHING:
                     scheduleBuilder.withMisfireHandlingInstructionDoNothing();
                     break;
                 case FIRE_AND_PROCEED:
-                case SMART_POLICY:
-                default:
                     scheduleBuilder.withMisfireHandlingInstructionFireAndProceed();
+                    break;
+                case SMART_POLICY:
                     break;
             }
         }

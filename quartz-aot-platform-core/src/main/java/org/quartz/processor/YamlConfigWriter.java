@@ -7,7 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import javax.annotation.processing.FilerException;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.tools.FileObject;
 import javax.tools.StandardLocation;
@@ -36,8 +35,6 @@ public final class YamlConfigWriter {
                 yaml().dump(buildRoot(tasks), writer);
             }
             diagnostics.note("Quartz AOT: generated quartz-tasks.yaml with " + tasks.size() + " task(s)");
-        } catch (FilerException e) {
-            diagnostics.note("Quartz AOT: quartz-tasks.yaml already created, skipping");
         } catch (IOException e) {
             diagnostics.error("Quartz AOT Generator Error: " + e.getMessage());
         }

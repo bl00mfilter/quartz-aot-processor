@@ -5,12 +5,18 @@ import org.quartz.properties.DailyTriggerProperties;
 import org.quartz.type.BaseTriggerType;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalTime;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.util.*;
 import java.util.stream.Collectors;
 
 @Component
 public class DailyTimeIntervalBuilder implements QuartzTriggerBuilder<DailyTimeIntervalTrigger> {
+
+    private static final DateTimeFormatter WINDOW_TIME = DateTimeFormatter.ofPattern("H:mm[:ss]")
+            .withResolverStyle(ResolverStyle.STRICT);
 
     @Override
     public String getSupportedType() {
@@ -24,8 +30,8 @@ public class DailyTimeIntervalBuilder implements QuartzTriggerBuilder<DailyTimeI
 
     @Override
     public void configure(TriggerBuilder<DailyTimeIntervalTrigger> builder, Map<String, String> properties) {
-        if (properties == null || properties.isEmpty()) {
-            throw new IllegalArgumentException("Trigger properties map for DAILY_TIME_INTERVAL cannot be empty or null");
+        if (properties == null) {
+            properties = Map.of();
         }
 
         int interval = properties.containsKey(DailyTriggerProperties.INTERVAL.name())
@@ -34,7 +40,7 @@ public class DailyTimeIntervalBuilder implements QuartzTriggerBuilder<DailyTimeI
         String unitStr = properties.get(DailyTriggerProperties.INTERVAL_UNIT.name());
         DateBuilder.IntervalUnit quartzUnit = DateBuilder.IntervalUnit.MINUTE;
         if (unitStr != null && !unitStr.isBlank()) {
-            quartzUnit = DateBuilder.IntervalUnit.valueOf(unitStr.toUpperCase());
+            quartzUnit = DateBuilder.IntervalUnit.valueOf(unitStr.toUpperCase(java.util.Locale.ROOT));
         }
 
         DailyTimeIntervalScheduleBuilder scheduleBuilder = DailyTimeIntervalScheduleBuilder.dailyTimeIntervalSchedule()
@@ -42,20 +48,20 @@ public class DailyTimeIntervalBuilder implements QuartzTriggerBuilder<DailyTimeI
 
         String startWindowStr = properties.get(DailyTriggerProperties.START_TIME_OF_DAY.name());
         if (startWindowStr != null && !startWindowStr.isBlank()) {
-            String[] start = startWindowStr.split(":");
-            scheduleBuilder.startingDailyAt(TimeOfDay.hourAndMinuteOfDay(Integer.parseInt(start[0]), Integer.parseInt(start[1])));
+            LocalTime start = LocalTime.parse(startWindowStr, WINDOW_TIME);
+            scheduleBuilder.startingDailyAt(TimeOfDay.hourMinuteAndSecondOfDay(start.getHour(), start.getMinute(), start.getSecond()));
         }
         String endWindowStr = properties.get(DailyTriggerProperties.END_TIME_OF_DAY.name());
         if (endWindowStr != null && !endWindowStr.isBlank()) {
-            String[] end = endWindowStr.split(":");
-            scheduleBuilder.endingDailyAt(TimeOfDay.hourAndMinuteOfDay(Integer.parseInt(end[0]), Integer.parseInt(end[1])));
+            LocalTime end = LocalTime.parse(endWindowStr, WINDOW_TIME);
+            scheduleBuilder.endingDailyAt(TimeOfDay.hourMinuteAndSecondOfDay(end.getHour(), end.getMinute(), end.getSecond()));
         }
 
         String daysStr = properties.get(DailyTriggerProperties.DAYS_OF_WEEK.name());
         if (daysStr != null && !daysStr.isBlank()) {
             Set<Integer> quartzDays = new HashSet<>();
             for (String day : daysStr.split(",")) {
-                switch (day.trim().toUpperCase()) {
+                switch (day.trim().toUpperCase(java.util.Locale.ROOT)) {
                     case "MON": quartzDays.add(DateBuilder.MONDAY); break;
                     case "TUE": quartzDays.add(DateBuilder.TUESDAY); break;
                     case "WED": quartzDays.add(DateBuilder.WEDNESDAY); break;
@@ -82,15 +88,15 @@ public class DailyTimeIntervalBuilder implements QuartzTriggerBuilder<DailyTimeI
 
         String misfireStr = properties.get(DailyTriggerProperties.MISFIRE_STRATEGY.name());
         if (misfireStr != null && !misfireStr.isBlank()) {
-            DailyTriggerProperties.MisfireStrategy strategy = DailyTriggerProperties.MisfireStrategy.valueOf(misfireStr.toUpperCase());
+            DailyTriggerProperties.MisfireStrategy strategy = DailyTriggerProperties.MisfireStrategy.valueOf(misfireStr.toUpperCase(java.util.Locale.ROOT));
             switch (strategy) {
                 case DO_NOTHING:
                     scheduleBuilder.withMisfireHandlingInstructionDoNothing();
                     break;
                 case FIRE_ONCE_NOW:
-                case SMART_POLICY:
-                default:
                     scheduleBuilder.withMisfireHandlingInstructionFireAndProceed();
+                    break;
+                case SMART_POLICY:
                     break;
             }
         }

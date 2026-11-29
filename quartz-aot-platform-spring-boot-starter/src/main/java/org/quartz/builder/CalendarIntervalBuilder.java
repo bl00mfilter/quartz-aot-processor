@@ -31,8 +31,8 @@ public class CalendarIntervalBuilder implements QuartzTriggerBuilder<CalendarInt
 
     @Override
     public void configure(TriggerBuilder<CalendarIntervalTrigger> builder, Map<String, String> properties) {
-        if (properties == null || properties.isEmpty()) {
-            throw new IllegalArgumentException("Trigger properties map for CALENDAR_INTERVAL cannot be empty or null");
+        if (properties == null) {
+            properties = Map.of();
         }
 
         int interval = properties.containsKey(CalendarTriggerProperties.INTERVAL.name())
@@ -41,7 +41,7 @@ public class CalendarIntervalBuilder implements QuartzTriggerBuilder<CalendarInt
         String unitStr = properties.get(CalendarTriggerProperties.INTERVAL_UNIT.name());
         DateBuilder.IntervalUnit quartzUnit = DateBuilder.IntervalUnit.MONTH;
         if (unitStr != null && !unitStr.isBlank()) {
-            CalendarTriggerProperties.IntervalUnit customUnit = CalendarTriggerProperties.IntervalUnit.valueOf(unitStr.toUpperCase());
+            CalendarTriggerProperties.IntervalUnit customUnit = CalendarTriggerProperties.IntervalUnit.valueOf(unitStr.toUpperCase(java.util.Locale.ROOT));
             quartzUnit = DateBuilder.IntervalUnit.valueOf(customUnit.name());
         }
 
@@ -59,20 +59,20 @@ public class CalendarIntervalBuilder implements QuartzTriggerBuilder<CalendarInt
 
         String tzStr = properties.get(CalendarTriggerProperties.TIME_ZONE.name());
         if (tzStr != null && !tzStr.isBlank()) {
-            scheduleBuilder.inTimeZone(TimeZone.getTimeZone(tzStr));
+            scheduleBuilder.inTimeZone(TimeZone.getTimeZone(java.time.ZoneId.of(tzStr, java.time.ZoneId.SHORT_IDS)));
         }
 
         String misfireStr = properties.get(CalendarTriggerProperties.MISFIRE_STRATEGY.name());
         if (misfireStr != null && !misfireStr.isBlank()) {
-            CalendarTriggerProperties.MisfireStrategy strategy = CalendarTriggerProperties.MisfireStrategy.valueOf(misfireStr.toUpperCase());
+            CalendarTriggerProperties.MisfireStrategy strategy = CalendarTriggerProperties.MisfireStrategy.valueOf(misfireStr.toUpperCase(java.util.Locale.ROOT));
             switch (strategy) {
                 case DO_NOTHING:
                     scheduleBuilder.withMisfireHandlingInstructionDoNothing();
                     break;
                 case FIRE_AND_PROCEED:
-                case SMART_POLICY:
-                default:
                     scheduleBuilder.withMisfireHandlingInstructionFireAndProceed();
+                    break;
+                case SMART_POLICY:
                     break;
             }
         }

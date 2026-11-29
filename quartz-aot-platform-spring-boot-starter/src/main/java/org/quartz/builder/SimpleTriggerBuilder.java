@@ -28,8 +28,8 @@ public class SimpleTriggerBuilder implements QuartzTriggerBuilder<SimpleTrigger>
 
     @Override
     public void configure(TriggerBuilder<SimpleTrigger> builder, Map<String, String> properties) {
-        if (properties == null || properties.isEmpty()) {
-            throw new IllegalArgumentException("Trigger properties map for SIMPLE cannot be empty or null");
+        if (properties == null) {
+            properties = Map.of();
         }
 
         String intervalStr = properties.get(SimpleTriggerProperties.INTERVAL_MS.name());
@@ -46,7 +46,7 @@ public class SimpleTriggerBuilder implements QuartzTriggerBuilder<SimpleTrigger>
 
         String misfireStr = properties.get(SimpleTriggerProperties.MISFIRE_STRATEGY.name());
         if (misfireStr != null && !misfireStr.isBlank()) {
-            SimpleTriggerProperties.MisfireStrategy strategy = SimpleTriggerProperties.MisfireStrategy.valueOf(misfireStr.toUpperCase());
+            SimpleTriggerProperties.MisfireStrategy strategy = SimpleTriggerProperties.MisfireStrategy.valueOf(misfireStr.toUpperCase(java.util.Locale.ROOT));
             switch (strategy) {
                 case FIRE_NOW:
                     scheduleBuilder.withMisfireHandlingInstructionFireNow();

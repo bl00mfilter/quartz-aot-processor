@@ -6,7 +6,6 @@ import java.io.Writer;
 import java.util.List;
 import java.util.Map;
 
-import javax.annotation.processing.FilerException;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.tools.FileObject;
 import javax.tools.StandardLocation;
@@ -35,8 +34,6 @@ public final class ReflectConfigWriter {
                 writer.write(toJson(tasks));
             }
             diagnostics.note("Quartz AOT: generated reflect-config.json for " + tasks.size() + " job class(es)");
-        } catch (FilerException e) {
-            diagnostics.note("Quartz AOT: reflect-config.json already created, skipping");
         } catch (IOException e) {
             diagnostics.error("Quartz AOT Generator Error (reflect-config): " + e.getMessage());
         }

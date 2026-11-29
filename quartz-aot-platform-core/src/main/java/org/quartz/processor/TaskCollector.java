@@ -10,6 +10,7 @@ import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.Modifier;
 import javax.lang.model.type.TypeMirror;
 
 import org.quartz.annotation.QuartzTask;
@@ -25,8 +26,6 @@ public final class TaskCollector {
     private final Diagnostics diagnostics;
     private final Set<String> processedClasses;
     private final List<Map<String, Object>> tasks;
-
-    
 
     public void collect(RoundEnvironment roundEnv) {
         TypeMirror jobType = resolveJobType();
@@ -51,6 +50,10 @@ public final class TaskCollector {
             return;
         }
         TypeElement classElement = (TypeElement) element;
+        if (classElement.getModifiers().contains(Modifier.ABSTRACT)) {
+            diagnostics.error("@QuartzTask requires a concrete job class", element);
+            return;
+        }
         if (processedClasses.add(classElement.getQualifiedName().toString())
                 && isJobImplementation(classElement, jobType)
                 && validate(classElement, element)) {
@@ -75,6 +78,11 @@ public final class TaskCollector {
         if (!valid) {
             diagnostics.error("@QuartzTask jobName, jobGroup and typeTrigger must not be blank", element);
         }
+        if (valid && tasks.stream().anyMatch(task -> annotation.jobName().equals(task.get("jobName"))
+                && annotation.jobGroup().equals(task.get("jobGroup")))) {
+            diagnostics.error("Duplicate Quartz job identity: " + annotation.jobGroup() + "." + annotation.jobName(), element);
+            return false;
+        }
         return valid;
     }
 
@@ -84,7 +92,7 @@ public final class TaskCollector {
         task.put("jobGroup", annotation.jobGroup());
         task.put("triggerType", annotation.typeTrigger());
         task.put("description", annotation.description());
-        task.put("className", classElement.getQualifiedName().toString());
+        task.put("className", processingEnv.getElementUtils().getBinaryName(classElement).toString());
         putIfNotEmpty(task, "properties", toMap(annotation.triggerProperties()));
         putIfNotEmpty(task, "jobData", toMap(annotation.jobProperties()));
         return task;

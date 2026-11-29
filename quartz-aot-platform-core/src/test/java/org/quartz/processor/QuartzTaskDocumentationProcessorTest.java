@@ -120,6 +120,16 @@ class QuartzTaskDocumentationProcessorTest {
                         && d.getMessage(null).contains("must implement org.quartz.Job"));
     }
 
+    @Test
+    void rejectsDuplicateJobIdentity() {
+        Compilation compilation = compile(
+                jobSource("com.example", "First", "same", "group", "simple"),
+                jobSource("com.example", "Second", "same", "group", "simple"));
+
+        assertThat(compilation.status()).isEqualTo(Compilation.Status.FAILURE);
+        assertThat(compilation.errors()).anyMatch(d -> d.getMessage(null).contains("Duplicate Quartz job identity"));
+    }
+
     private Compilation compile(JavaFileObject... sources) {
         return Compiler.javac()
                 .withProcessors(new QuartzTaskDocumentationProcessor())

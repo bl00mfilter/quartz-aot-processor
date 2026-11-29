@@ -1,32 +1,46 @@
 # Quartz AOT Processor
 
-A multi-module Spring Boot utility designed to provide seamless **Ahead-of-Time (AOT) compilation** and **GraalVM Native Image** support for applications using the **Quartz Scheduler**.
-
-Traditionally, Quartz relies heavily on dynamic reflection and runtime configuration, which breaks GraalVM native image compilation. This project introduces custom AOT processing to pre-register Quartz jobs, triggers, and connection providers during build time.
-
-## Project Structure
-
-- `quartz-aot-platform-core`: Core logic for analyzing Quartz configurations and generating runtime hints for reflection and proxying.
-- `quartz-aot-platform-spring-boot-starter`: Auto-configuration module that integrates the AOT processor directly into any Spring Boot application.
-
-## Features
-
-- **Automated Reflection Hints:** Automatically detects and registers your custom Quartz `Job` classes for reflection.
-- **GraalVM Native Compatibility:** Eliminates the need for manual `reflect-config.json` writing for Quartz components.
-- **Spring Boot 3+ Ready:** Leverages the native Spring Boot AOT engine (`BeanFactoryInitializationAotProcessor`).
+A Java 17 annotation processor and a Spring Boot 3 starter for Quartz. During compilation, the core module collects classes annotated with `@QuartzTask` and generates `quartz-tasks.yaml` and GraalVM reflection metadata in the application's class output. At application startup, the starter loads the YAML and registers the jobs and triggers with the configured Quartz scheduler.
 
 ## Installation
 
-Add the dependency to your Spring Boot project (Maven example):
+Run `mvn clean install` from this repository. Add the starter to the consuming application:
 
 ```xml
 <dependency>
-    <groupId>io.github.bl00mfilter</groupId>
+    <groupId>org.quartz</groupId>
     <artifactId>quartz-aot-platform-spring-boot-starter</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0-SNAPSHOT</version>
 </dependency>
 ```
 
-## How It Works (The Entry Point)
+Add the core module to the Maven compiler plugin's annotation processor path alongside any other processors used by the application:
 
-The starter hooks into Spring's context lifecycle via `QuartzAotAutoConfiguration`. During the AOT build phase, it triggers a specialized processor that scans the application context for Quartz scheduler beans, extracts metadata, and generates the necessary hints for the native compiler.
+```xml
+<annotationProcessorPaths>
+    <path>
+        <groupId>org.quartz</groupId>
+        <artifactId>quartz-aot-platform-core</artifactId>
+        <version>1.0-SNAPSHOT</version>
+    </path>
+</annotationProcessorPaths>
+```
+
+## Example
+
+```java
+import org.quartz.Job;
+import org.quartz.JobExecutionContext;
+import org.quartz.annotation.QuartzTask;
+
+@QuartzTask(jobName = "refresh", jobGroup = "maintenance", typeTrigger = "CRON",
+        triggerProperties = @QuartzTask.Property(key = "EXPRESSION", value = "0 0 * * * ?"))
+public class RefreshJob implements Job {
+    @Override
+    public void execute(JobExecutionContext context) {
+        // Refresh the application data.
+    }
+}
+```
+
+The starter provides CRON, SIMPLE, CALENDAR and DAILY trigger builders. Applications can register additional `QuartzTriggerBuilder` beans.

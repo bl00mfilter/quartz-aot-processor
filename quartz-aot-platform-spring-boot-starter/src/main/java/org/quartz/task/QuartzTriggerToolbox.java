@@ -17,32 +17,38 @@ public class QuartzTriggerToolbox {
 
     public QuartzTriggerToolbox(List<QuartzTriggerBuilder<? extends Trigger>> configurators) {
         this.registry = configurators.stream()
-                .collect(Collectors.toMap(QuartzTriggerBuilder::getSupportedType, c -> c));
+                .collect(Collectors.toMap(c -> c.getSupportedType().toUpperCase(Locale.ROOT), c -> c));
     }
 
     @SuppressWarnings("unchecked")
     public Trigger build(QuartzTasksProperties.TaskConfig config, JobDetail jobDetail) {
 
         QuartzTriggerBuilder<Trigger> configurator =
-                (QuartzTriggerBuilder<Trigger>) registry.get(config.getTriggerType());
+                (QuartzTriggerBuilder<Trigger>) registry.get(config.getTriggerType() == null ? null : config.getTriggerType().toUpperCase(Locale.ROOT));
 
         if (configurator == null) {
             throw new IllegalArgumentException("No trigger configurator found in toolbox registry for type: "
                     + config.getTriggerType());
         }
 
-        Map<String, String> rawProps = config.getProperties();
+        Map<String, String> properties = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
-        if (rawProps != null && !rawProps.isEmpty()) {
+        if (config.getProperties() != null) {
             Set<String> validKeys = configurator.getValidKeys();
 
-            for (String yamlKey : rawProps.keySet()) {
-                if (!validKeys.contains(yamlKey.toUpperCase())) {
+            for (var property : config.getProperties().entrySet()) {
+                String yamlKey = property.getKey();
+                String key = validKeys.stream().filter(yamlKey::equalsIgnoreCase).findFirst().orElse(null);
+                if (key == null) {
                     throw new IllegalStateException(String.format(
                             "AOT validation failed! Unknown parameter [%s] provided for trigger type [%s]. Expected keys: %s",
                             yamlKey, config.getTriggerType(), validKeys
                     ));
                 }
+                if (properties.containsKey(key)) {
+                    throw new IllegalArgumentException("Duplicate trigger property: " + yamlKey);
+                }
+                properties.put(key, property.getValue());
             }
         }
 
@@ -50,24 +56,24 @@ public class QuartzTriggerToolbox {
                 .forJob(jobDetail)
                 .withIdentity(config.getJobName() + "_Trigger", config.getJobGroup());
 
-        if (rawProps != null && !rawProps.isEmpty()) {
-            String priorityVal = rawProps.get("PRIORITY");
+        if (!properties.isEmpty()) {
+            String priorityVal = properties.get("PRIORITY");
             if (priorityVal != null && !priorityVal.isBlank()) {
                 baseBuilder.withPriority(Integer.parseInt(priorityVal));
             }
 
-            String startTimeVal = rawProps.get("START_TIME");
+            String startTimeVal = properties.get("START_TIME");
             if (startTimeVal != null && !startTimeVal.isBlank()) {
                 baseBuilder.startAt(Date.from(ZonedDateTime.parse(startTimeVal).toInstant()));
             }
 
-            String endTimeVal = rawProps.get("END_TIME");
+            String endTimeVal = properties.get("END_TIME");
             if (endTimeVal != null && !endTimeVal.isBlank()) {
                 baseBuilder.endAt(Date.from(ZonedDateTime.parse(endTimeVal).toInstant()));
             }
         }
 
-        configurator.configure(baseBuilder, rawProps);
+        configurator.configure(baseBuilder, properties);
 
         return baseBuilder.build();
     }

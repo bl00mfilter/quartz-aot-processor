@@ -10,6 +10,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
+import java.util.Set;
 
 @Component
 @Slf4j
@@ -27,11 +28,11 @@ public class TaskOrchestratorFactory {
         for (QuartzTasksProperties.TaskConfig config : tasksProperties.getTasks()) {
             try {
                 ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
-                Class<? extends Job> jobClass = (Class<? extends Job>) Class.forName(
+                Class<? extends Job> jobClass = Class.forName(
                         config.getClassName(),
-                        true,
+                        false,
                         contextClassLoader != null ? contextClassLoader : TaskOrchestratorFactory.class.getClassLoader()
-                );
+                ).asSubclass(Job.class);
 
                 JobKey jobKey = JobKey.jobKey(config.getJobName(), config.getJobGroup());
                 JobDataMap jobDataMap = new JobDataMap(config.getJobData() != null ? config.getJobData() : Map.of());
@@ -45,15 +46,7 @@ public class TaskOrchestratorFactory {
 
                 Trigger customTrigger = toolbox.build(config, jobDetail);
 
-                if (!scheduler.checkExists(jobKey)) {
-                    scheduler.scheduleJob(jobDetail, customTrigger);
-                    log.info("[QUARTZ_CLUSTER] Task [{}] successfully registered in group [{}] on PostgreSQL database storage.",
-                            config.getJobName(), config.getJobGroup());
-                } else {
-                    TriggerKey triggerKey = TriggerKey.triggerKey(config.getJobName() + "_Trigger", config.getJobGroup());
-                    scheduler.rescheduleJob(triggerKey, customTrigger);
-                    log.info("[QUARTZ_CLUSTER] Task [{}] execution schedule updated dynamically from AOT configurations.", config.getJobName());
-                }
+                scheduler.scheduleJob(jobDetail, Set.of(customTrigger), true);
 
             } catch (ClassNotFoundException e) {
                 log.error("[QUARTZ_CLUSTER_CRITICAL] Failed to resolve target compiled Java class: {}", config.getClassName(), e);
